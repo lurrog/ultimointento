@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Simulador – Flujo Magnético Total</title>
+<style>
+    body {
+        font-family: Arial;
+        background: #f0f0f0;
+        padding: 20px;
+    }
+    .card {
+        background: white;
+        padding: 20px;
+        border-radius: 12px;
+        margin-bottom: 20px;
+        box-shadow: 0 0 10px #aaa;
+    }
+    canvas {
+        background: black;
+        border-radius: 10px;
+    }
+</style>
+</head>
+<body>
+
+<h2>Simulación – Flujo Magnético Total en un Volumen</h2>
+
+<div class="card">
+    <h3>Parámetros de entrada</h3>
+
+    <label>B0 (Intensidad base del campo magnético):</label><br>
+    <input type="range" id="B0" min="0.1" max="5" step="0.1" value="1">
+    <span id="B0_val">1</span><br><br>
+
+    <label>a (Parámetro de dispersión):</label><br>
+    <input type="range" id="a" min="0.5" max="5" step="0.1" value="2">
+    <span id="a_val">2</span><br><br>
+
+    <label>L (Tamaño del volumen cúbico):</label><br>
+    <input type="range" id="L" min="1" max="5" step="0.1" value="2">
+    <span id="L_val">2</span><br><br>
+
+    <button onclick="calcular()">Realizar cálculo</button>
+
+    <h3>Resultado del flujo magnético total:</h3>
+    <h2 id="resultado">--</h2>
+</div>
+
+<div class="card">
+    <h3>Gráfica de la magnitud del campo B(x,y,z) en un corte z=0</h3>
+    <canvas id="graf" width="400" height="400"></canvas>
+</div>
+
+<div class="card">
+    <h3>Modelo matemático utilizado</h3>
+
+    <p>
+        El flujo magnético total se define como:
+    </p>
+
+    <p>
+        Φ = ∭ B(x,y,z) dV
+    </p>
+
+    <p>
+        Donde la densidad magnética es:
+    </p>
+
+    <p>
+        B(x,y,z) = B0 · μr(x,y,z) · e^{-(r/a)^2}
+    </p>
+
+    <p>
+        r = √(x² + y² + z²)
+    </p>
+</div>
+
+<div class="card">
+    <h3>Interpretación del fenómeno</h3>
+    <p>
+        El flujo magnético total representa cuánta densidad de campo magnético atraviesa
+        un volumen. Debido a que el material es no homogéneo, la permeabilidad magnética
+        μr(x,y,z) varía espacialmente, modificando la fuerza del campo.
+        El término exponencial atenúa el campo conforme aumenta la distancia al origen,
+        simulando la dispersión natural del campo magnético.
+    </p>
+</div>
+
+<script>
+// μr no homogénea
+function mu_r(x,y,z){
+    return 1 + 0.5*Math.sin(x)*Math.cos(y) + 0.3*Math.sin(z);
+}
+
+// Campo magnético
+function Bfield(x,y,z,B0,a){
+    let r = Math.sqrt(x*x + y*y + z*z);
+    return B0 * mu_r(x,y,z) * Math.exp(-(r*r)/(a*a));
+}
+
+// Simulación del flujo magnético
+function calcular(){
+    let B0 = parseFloat(document.getElementById("B0").value);
+    let a  = parseFloat(document.getElementById("a").value);
+    let L  = parseFloat(document.getElementById("L").value);
+
+    document.getElementById("B0_val").innerText = B0;
+    document.getElementById("a_val").innerText = a;
+    document.getElementById("L_val").innerText = L;
+
+    let N = 20;
+    let dx = (2*L)/N;
+    let suma = 0;
+
+    for(let i=0;i<N;i++){
+        for(let j=0;j<N;j++){
+            for(let k=0;k<N;k++){
+                let x = -L + i*dx;
+                let y = -L + j*dx;
+                let z = -L + k*dx;
+                suma += Bfield(x,y,z,B0,a) * dx*dx*dx;
+            }
+        }
+    }
+
+    document.getElementById("resultado").innerText = suma.toFixed(4);
+
+    dibujarGrafica(B0,a,L);
+}
+
+// Gráfica del campo
+function dibujarGrafica(B0,a,L){
+    let canvas = document.getElementById("graf");
+    let ctx = canvas.getContext("2d");
+    let img = ctx.createImageData(400,400);
+
+    for(let px=0; px<400; px++){
+        for(let py=0; py<400; py++){
+
+            let x = (px/400)*2*L - L;
+            let y = (py/400)*2*L - L;
+
+            let b = Bfield(x,y,0,B0,a);
+
+            let color = Math.min(255, Math.floor(b*40));
+            let index = (py*400 + px)*4;
+
+            img.data[index]   = color;
+            img.data[index+1] = 0;
+            img.data[index+2] = 255-color;
+            img.data[index+3] = 255;
+        }
+    }
+
+    ctx.putImageData(img,0,0);
+}
+</script>
+
+</body>
+</html>
